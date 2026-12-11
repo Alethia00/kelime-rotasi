@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f4ed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Kelime Rotası · İngilizce A2+</title>
+  <link rel="icon" href="./assets/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./data/vocab.js"></script>
+  <script defer src="./study.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="wordmark">
+        <img class="brand-icon" src="./assets/icon-192.png" alt="" width="44" height="44">
+        <div><strong>Kelime Rotası</strong><small>İngilizce · A2+</small></div>
+      </div>
+      <button id="theme" class="quiet theme" type="button"><span aria-hidden="true">◐</span><span id="theme-label">Koyu tema</span></button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <h1>Kelime çalış<span>.</span></h1>
+    <nav class="modes" aria-label="Çalışma modları">
+      <button type="button" data-mode="flash" aria-pressed="true"><span aria-hidden="true">▤</span> Kelime kartları</button>
+      <button type="button" data-mode="writing" aria-pressed="false"><span aria-hidden="true">✎</span> Boşluk doldur</button>
+      <button type="button" data-mode="match" aria-pressed="false"><span aria-hidden="true">⊞</span> Eşleştir</button>
+      <button type="button" data-mode="quiz" aria-pressed="false"><span aria-hidden="true">◉</span> Mini quiz</button>
+    </nav>
+
+    <div class="layout">
+      <aside class="sidebar" aria-labelledby="filter-title">
+        <h2 id="filter-title">Çalışma kapsamı</h2>
+        <button type="button" id="filter-toggle" aria-expanded="false" aria-controls="filter-body"><strong>Çalışma kapsamı</strong><span id="filter-summary">Tümü</span><span aria-hidden="true">⌄</span></button>
+        <div id="filter-body" class="filter-body">
+        <div class="filter-group">
+          <span class="filter-label" id="unit-label">Üniteler</span>
+          <div class="unit-grid" id="units" role="group" aria-labelledby="unit-label"></div>
+        </div>
+        <div class="pickers">
+          <label for="lesson">Ders<select id="lesson"><option value="">Tüm dersler</option></select></label>
+          <label for="tier">Zorluk<select id="tier">
+            <option value="">Tüm seviyeler</option>
+            <option value="1">1 · Kolay-Orta</option>
+            <option value="2">2 · Orta</option>
+            <option value="3">3 · Orta-Üstü</option>
+            <option value="4">4 · Zor</option>
+          </select></label>
+        </div>
+        <div class="switches">
+          <label><input type="checkbox" id="review-only"><span>Sadece tekrar edilecekler</span></label>
+          <label><input type="checkbox" id="effects"> Kart sesleri</label>
+          <label><input type="checkbox" id="shuffle"><span>Karıştır</span></label>
+        </div>
+        <div class="preferences">
+          <button type="button" class="quiet direction" id="direction" aria-label="Soru yönü"><span id="direction-label">EN → TR</span><span aria-hidden="true">⇄</span></button>
+          <label for="accent" class="accent">Aksan<select id="accent">
+            <option value="en-GB">Britanya</option>
+            <option value="en-US">Amerika</option>
+          </select></label>
+        </div>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <div class="round-bar" id="round-bar">
+          <button class="quiet" id="daily" aria-pressed="true">Günlük tur</button>
+          <button class="quiet" id="full" aria-pressed="false">Tüm kartlar</button>
+          <button class="quiet" id="undo" disabled>↶ Geri al</button>
+        </div>
+        <div id="activity"></div>
+        <div class="stats" aria-label="Seçili kapsamdaki ilerleme">
+          <div><span class="stat-icon known-dot" aria-hidden="true">✓</span><span>Biliyorum</span><strong id="known-count">0</strong></div>
+          <div><span class="stat-icon review-dot" aria-hidden="true">↺</span><span>Tekrar et</span><strong id="review-count">0</strong></div>
+          <div><span class="stat-icon new-dot" aria-hidden="true">·</span><span>Henüz işaretlenmedi</span><strong id="new-count">0</strong></div>
+        </div>
+        <section class="overview"><h2>Ünite ilerlemen</h2>
+          <div id="chart"></div>
+          <p><i></i>Biliyorum <i></i>Tekrar <i></i>Yeni</p>
+        </section>
+        <p id="announcement" class="sr-only" role="status"></p>
+      </div>
+    </div>
+    <noscript><p>Çalışma modlarını açmak için tarayıcında JavaScript’i etkinleştir.</p></noscript>
+  </main>
+</body>
+</html>
