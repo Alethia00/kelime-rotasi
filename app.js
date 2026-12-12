@@ -66,7 +66,7 @@ let undo;
 let daily = true;
 let audioContext;
 let slow = preferences.slow === true;
-$('effects').checked = preferences.effects === true;
+$('effects').checked = preferences.effects !== false;
 const repeatedWords = new Set();
 const seenWords = new Set();
 for (const item of data) {
@@ -110,19 +110,49 @@ function roundDeck() {
   return [...due, ...fresh, ...later].slice(0, 10);
 }
 
-function playEffect(known) {
+const pointsKey = 'kelime-rotasi.points';
+const scoreDay = () => new Date().toLocaleDateString('sv-SE');
+function updatePoints(item, amount = 0) {
+  const today = scoreDay();
+  const saved = read(pointsKey);
+  const scores = saved.day === today ? saved.scores || {} : {};
+  const previous = item ? scores[item.id] || 0 : 0;
+  if (amount > previous) {
+    scores[item.id] = amount;
+    save(pointsKey, { day: today, scores });
+  }
+  const total = Object.values(scores).reduce((sum, value) => sum + value, 0);
+  $('points').textContent = '★ ' + total + ' puan';
+  if (amount > previous) {
+    const badge = document.createElement('div');
+    badge.className = 'bonus';
+    badge.textContent = '★ +' + (amount - previous) + ' puan';
+    badge.setAttribute('role', 'status');
+    document.body.append(badge);
+    setTimeout(() => badge.remove(), 1100);
+  }
+}
+$('points').onclick = () => {
+  updatePoints();
+  $('rules').hidden = !$('rules').hidden;
+  $('points').setAttribute('aria-expanded', String(!$('rules').hidden));
+};
+window.addEventListener('focus', () => updatePoints());
+updatePoints();
+
+function playEffect(known, flip = false) {
   if (!$('effects').checked || !window.AudioContext) return;
   audioContext ??= new AudioContext();
   audioContext.resume().catch(() => {});
   const ctx = audioContext;
-  const notes = known ? [523, 784] : [330];
+  const notes = flip ? [440, 554] : known ? [523, 659, 784] : [330];
   notes.forEach((frequency, i) => {
     const tone = ctx.createOscillator();
     const gain = ctx.createGain();
-    const start = ctx.currentTime + i * .085;
+    const start = ctx.currentTime + i * (flip ? .045 : .085);
     tone.frequency.value = frequency;
     gain.gain.setValueAtTime(.001, start);
-    gain.gain.exponentialRampToValueAtTime(.065, start + .008);
+    gain.gain.exponentialRampToValueAtTime(flip ? .04 : .095, start + .008);
     gain.gain.exponentialRampToValueAtTime(.001, start + .12);
     tone.connect(gain).connect(ctx.destination);
     tone.start(start);
@@ -224,7 +254,7 @@ function resetSession() {
   clearTimeout(matchFeedback);
   state.scope = scopedItems();
   state.pool = availableItems();
-  window.speechSynthesis?.cancel();
+  stopVoice();
   $('round-bar').hidden = state.mode !== 'flash';
   $('daily').setAttribute('aria-pressed', String(daily));
   $('full').setAttribute('aria-pressed', String(!daily));
@@ -282,10 +312,9 @@ function renderFlash() {
   const english = state.reversed === flipped;
   const word = english ? item.word : item.tr;
   const status = progress[item.id]?.status;
-  const speech = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window)
-    ? `<div class="sounds"><button class="quiet sound" data-action="speak">♫ Dinle</button>
+  const speech = `<div class="sounds"><button class="quiet sound" data-action="speak">♫ Dinle</button>
       ${flipped ? '<button class="quiet sound" data-action="sentence">Cümleyi dinle</button>' : ''}
-      <button class="quiet sound" data-action="speed" aria-pressed="${slow}">${slow ? 'Yavaş' : 'Normal'}</button></div>` : '';
+      <button class="quiet sound" data-action="speed" aria-pressed="${slow}">${slow ? 'Yavaş' : 'Normal'}</button></div>`;
   const details = flipped ? `<div class="card-details"><p class="chunk" lang="en">${safe(item.phrase)}</p><p>${safe(item.phraseTr)}</p><p class="example" lang="en">${safe(item.example)}</p></div>` : '';
   activity.innerHTML = `<section class="panel flash" aria-label="Kelime kartları">
     <div class="panel-head">${meter(index + 1, deck.length)}</div>
@@ -311,12 +340,16 @@ function renderFlash() {
 
 function flipCard(keepFocus = false) {
   if (!state.flash.deck[state.flash.index]) return;
+  stopVoice();
   state.flash.flipped = !state.flash.flipped;
   renderFlash();
+  $('flash-card').classList.add('turning');
+  playEffect(false, true);
   if (keepFocus) activity.querySelector('.flip-hit')?.focus();
 }
 
 function moveFlash(amount) {
+  stopVoice();
   const flash = state.flash;
   flash.index = Math.max(0, Math.min(flash.deck.length, flash.index + amount));
   flash.flipped = false;
@@ -327,7 +360,7 @@ function rateFlash(known) {
   const flash = state.flash;
   const item = flash.deck[flash.index];
   if (!item) return;
-  window.speechSynthesis?.cancel();
+  stopVoice();
   undo = { index: flash.index, flipped: flash.flipped, previous: progress[item.id], rating: flash.ratings.get(item.id) };
   $('undo').disabled = false;
   flash.ratings.set(item.id, known);
@@ -350,26 +383,50 @@ function rateFlash(known) {
   playEffect(known);
 }
 
+let currentVoice;
+function stopVoice() {
+  if (currentVoice) {
+    currentVoice.pause();
+    currentVoice = null;
+  }
+  window.speechSynthesis?.cancel();
+  activity.querySelectorAll('.speaking').forEach(button => button.classList.remove('speaking'));
+}
+
 function speak(event) {
   const item = state.flash.deck[state.flash.index];
-  if (!item || !('speechSynthesis' in window)) return;
+  if (!item) return;
+  stopVoice();
   const button = event.target.closest('button');
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(button.dataset.action === 'sentence' ? item.example : item.word);
-  utterance.onstart = () => button.classList.add('speaking');
-  utterance.onend = () => button.classList.remove('speaking');
-  const voice = speechSynthesis.getVoices().find((candidate) => candidate.lang.replace('_', '-').toLowerCase() === state.accent.toLowerCase());
-  if (voice) utterance.voice = voice;
-  utterance.rate = slow ? 0.68 : 1;
-  utterance.onerror = (event) => {
+  const field = button.dataset.action === 'sentence' ? 'example' : 'word';
+  const country = state.accent.slice(-2);
+  const audio = new Audio(`./audio/${country}/${field}/${item.id}.mp3`);
+  currentVoice = audio;
+  audio.playbackRate = slow ? 0.76 : 1;
+  button.classList.add('speaking');
+  const finish = () => {
+    if (currentVoice !== audio) return;
     button.classList.remove('speaking');
-    if (!['interrupted', 'canceled'].includes(event.error)) {
-      announce('Telaffuz sesi çalınamadı. Tarayıcında bir İngilizce ses seçili olduğundan emin ol.');
-      const control = button;
-      if (control) control.textContent = 'Ses çalınamadı';
-    }
+    currentVoice = null;
   };
-  speechSynthesis.speak(utterance);
+  audio.onended = finish;
+  const fallback = () => {
+    if (currentVoice !== audio || !button.isConnected) return;
+    audio.onerror = null;
+    if (!window.speechSynthesis) {
+      finish();
+      button.textContent = 'Ses yüklenemedi';
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(item[field]);
+    utterance.lang = state.accent;
+    utterance.rate = slow ? .68 : 1;
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    speechSynthesis.speak(utterance);
+  };
+  audio.onerror = fallback;
+  audio.play().catch(() => audio.onerror?.());
 }
 
 function renderWriting(focus = false) {
@@ -420,6 +477,8 @@ function finishWriting(reveal = false) {
   const result = reveal ? 'revealed' : spelling(field.value, answer);
   const known = result === 'correct' || result === 'typo';
   mark(item, known);
+  playEffect(known);
+  if (result === 'correct' && !state.writing.hint) updatePoints(item, 2);
   const feedback = $('writing-feedback');
   const labels = { correct: 'Doğru!', typo: 'Küçük yazım hatası, kabul edildi.', incorrect: 'Doğru cevap', revealed: 'Cevap' };
   feedback.innerHTML = `<strong>${labels[result]}</strong> <span lang="en">${safe(answer)}</span>`;
@@ -505,6 +564,7 @@ function selectMatch(button) {
   const { english, turkish } = game.selected;
   if (!english || !turkish) return;
   if (english.id === turkish.id) {
+    playEffect(true);
     game.matched.add(english.id);
     game.selected = {};
     announce(`${english.word} · doğru eşleşme`);
@@ -522,6 +582,7 @@ function selectMatch(button) {
     activity.querySelector('.match-card:not(:disabled), [data-action="match-start"]')?.focus();
     return;
   }
+  playEffect(false);
   game.errors += 1;
   game.locked = true;
   mark(english, false);
@@ -599,6 +660,8 @@ function chooseQuiz(id) {
   quiz.selected = id;
   quiz.results.push({ item: question.item, correct });
   mark(question.item, correct);
+  playEffect(correct);
+  if (correct) updatePoints(question.item, 1);
   renderQuiz();
   activity.querySelector('[data-action="quiz-next"]').focus();
 }
@@ -612,6 +675,7 @@ const actions = {
   speak,
   sentence: speak,
   speed: () => {
+    stopVoice();
     slow = !slow;
     savePreferences();
     renderFlash();
@@ -772,6 +836,7 @@ for (const id of ['daily', 'full']) {
 }
 $('undo').onclick = () => {
   if (!undo) return;
+  stopVoice();
   const flash = state.flash;
   const item = flash.deck[undo.index];
   if (undo.previous) progress[item.id] = undo.previous;

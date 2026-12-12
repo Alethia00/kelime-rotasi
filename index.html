@@ -22,8 +22,10 @@
         <img class="brand-icon" src="./assets/icon-192.png" alt="" width="44" height="44">
         <div><strong>Kelime Rotası</strong><small>İngilizce · A2+</small></div>
       </div>
-      <button id="theme" class="quiet theme" type="button"><span aria-hidden="true">◐</span><span id="theme-label">Koyu tema</span></button>
+      <div class="tools"><button id="points" class="quiet" aria-expanded="false" aria-controls="rules"></button>
+      <button id="theme" class="quiet theme" type="button"><span aria-hidden="true">◐</span><span id="theme-label">Koyu tema</span></button></div>
     </div>
+    <p id="rules" hidden>Bugün · Quizde doğru cevap 1 puan, ipucusuz eksiksiz yazma 2 puan. Her kelimeden günde en fazla 2 puan kazanırsın. Puanların bu tarayıcıda saklanır.</p>
   </header>
 
   <main class="shell">
@@ -62,8 +64,8 @@
         <div class="preferences">
           <button type="button" class="quiet direction" id="direction" aria-label="Soru yönü"><span id="direction-label">EN → TR</span><span aria-hidden="true">⇄</span></button>
           <label for="accent" class="accent">Aksan<select id="accent">
-            <option value="en-GB">Britanya</option>
-            <option value="en-US">Amerika</option>
+            <option value="en-GB">Ryan · UK</option>
+            <option value="en-US">Guy · US</option>
           </select></label>
         </div>
         </div>

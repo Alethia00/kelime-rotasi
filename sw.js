@@ -1,6 +1,6 @@
 'use strict';
 
-const cacheName = `the-cool:${self.registration.scope}:v3`;
+const cacheName = `the-cool:${self.registration.scope}:v4`;
 const assets = [
   './', './index.html', './styles.css', './study.js', './app.js', './data/vocab.js',
   './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png',
