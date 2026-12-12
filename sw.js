@@ -1,6 +1,6 @@
 'use strict';
 
-const cacheName = `the-cool:${self.registration.scope}:v8`;
+const cacheName = `the-cool:${self.registration.scope}:v9`;
 const assets = [
   './', './index.html', './styles.css', './study.js', './app.js', './data/vocab.js',
   './admin-ui.js','./admin.css','./homework.js','./homework.css','./community.js','./duel.js','./duel.css','./social-ui.js','./social.css','./firebase-sdk.js',

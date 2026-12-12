@@ -313,3 +313,18 @@
     scroll-behavior: auto;
   }
 }
+.class-panel-delete {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--bad-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.class-panel-delete:hover {
+  background: var(--bad);
+}

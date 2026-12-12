@@ -1,8 +1,9 @@
 const assert = require('node:assert/strict');
 global.window = {};
 require('../social-ui.js');
+require('../admin-ui.js');
 const drafts = [];
-const root = {querySelectorAll:()=>drafts, dataset:{},querySelector:()=>null};
+const root = {querySelectorAll:selector=>selector === '[data-class-panel]' ? [] : drafts, dataset:{},querySelector:()=>null, addEventListener:()=>{}};
 const render = model => {
   window.renderSocial(root, model, ()=>{});
   return root.innerHTML;
@@ -17,7 +18,12 @@ assert.match(render({...member,rooms:[room]}),/Sınıftan ayrıl/);
 assert.doesNotMatch(render({...member,rooms:[room]}),/Düello başlat/);
 const owner = {...member,canCreate:true,rooms:[{...room,owner:true}]};
 assert.doesNotMatch(render(owner),/Sınıftan ayrıl/);
-assert.match(render(owner),/Düello başlat/);
+const ownerHtml = render(owner);
+assert.match(ownerHtml,/Düello başlat/);
+assert.match(ownerHtml,/İlerlemeyi eşitle/);
+assert.ok(ownerHtml.indexOf('data-panel-action="deleteRoom"') < ownerHtml.indexOf('Sınıf yönetimi</summary>'));
+assert.match(ownerHtml,/data-panel-action="deleteRoom" data-room-id="ABCD" data-room-name="Sınıf"/);
+assert.doesNotMatch(render({...member,rooms:[room]}),/data-panel-action="deleteRoom"/);
 const input={dataset:{}};
 root.querySelector=()=>input;
 drafts.push({form:{dataset:{socialForm:'profile'}},name:'nick',value:'Yeni ad'});

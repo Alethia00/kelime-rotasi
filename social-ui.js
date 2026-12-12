@@ -48,11 +48,11 @@
       ? `
       <section class="social-card social-account" aria-labelledby="social-account-title">
         <div class="social-card-head"><div><span class="social-eyebrow">HESABIN</span><h2 id="social-account-title">${m.canCreate ? 'Yönetici profili' : 'Profilim'}</h2></div><span class="social-sync ${syncClass}" aria-live="polite"><i aria-hidden="true"></i>${esc(syncLabel)}</span></div>
-        <p class="social-muted">Kart ilerlemen ve puanların hesabınla eşitlenir.</p>
+        <p class="social-muted">Kart ilerlemen ve puanların otomatik eşitlenir. En güncel kayıtları hemen almak ve bu cihazdaki değişiklikleri kaydetmek için “İlerlemeyi eşitle” düğmesini kullan.</p>
         <form class="social-form social-profile" data-social-form="profile">
           <label>Takma ad<input name="nick" maxlength="24" value="${esc(m.nick)}" autocomplete="nickname" required></label>
           <label class="social-check"><input type="checkbox" name="league" ${m.league ? 'checked' : ''}><span><strong>Haftalık ilk 20’ye katıl</strong><small>Katılım isteğe bağlı. Sıralamada yalnızca takma adın ve puanın görünür.</small></span></label>
-          <div class="social-actions"><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>${m.busy ? 'İşleniyor…' : 'Profili kaydet'}</button><button class="social-button social-button-quiet" type="button" data-social-action="refresh" ${m.busy ? 'disabled' : ''}>Şimdi eşitle</button><button class="social-link" type="button" data-social-action="logout">Çıkış yap</button></div>
+          <div class="social-actions"><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>${m.busy ? 'İşleniyor…' : 'Profili kaydet'}</button><button class="social-button social-button-quiet" type="button" data-social-action="refresh" ${m.busy ? 'disabled' : ''}>İlerlemeyi eşitle</button><button class="social-link" type="button" data-social-action="logout">Çıkış yap</button></div>
           ${m.notice ? `<p class="social-success" role="status">✓ ${esc(m.notice)}</p>` : ''}
         </form>
       </section>`
