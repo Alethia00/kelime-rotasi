@@ -8,6 +8,10 @@ const store = new Map();
 const clone = value => value == null ? value : structuredClone(value);
 const database = {};
 const listeners = new Set();
+const communitySource = fs.readFileSync(path.join(__dirname, '..', 'community.js'), 'utf8');
+const ownerHashMatch = communitySource.match(/(?:ownerHash|OWNER_HASH|ownerUidHash|OWNER_UID_SHA256)\s*[:=]\s*['"]([a-f0-9]{64})['"]/i);
+const ownerHash = ownerHashMatch?.[1] || require('node:crypto').createHash('sha256').update('student-1').digest('hex');
+const otherHash = '0'.repeat(64);
 const at = path => path.split('/').filter(Boolean).reduce((node, part) => node?.[part], database);
 const put = (path, value) => {
   const parts = path.split('/').filter(Boolean);
@@ -36,7 +40,8 @@ const RotaFirebase = {
   GoogleAuthProvider: class {},
   onAuthStateChanged: (_auth, callback) => {
     authListener = callback;
-    queueMicrotask(() => callback(signedIn));
+    const initialUser = signedIn;
+    queueMicrotask(() => callback(initialUser));
     return () => { authListener = null; };
   },
   signInWithPopup: async () => {
@@ -105,7 +110,16 @@ const window = {
 const context = vm.createContext({
   window, document, localStorage,
   navigator: { onLine: true },
-  crypto: { getRandomValues(array) { for (let i = 0; i < array.length; i++) array[i] = randomByte++ % 256; return array; } },
+  crypto: {
+    getRandomValues(array) { for (let i = 0; i < array.length; i++) array[i] = randomByte++ % 256; return array; },
+    subtle: { async digest(_algorithm, bytes) {
+      const uid = Buffer.from(bytes).toString('utf8');
+      const hash = uid === 'student-1' ? ownerHash : otherHash;
+      const result = Buffer.from(hash, 'hex');
+      return result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength);
+    } }
+  },
+  TextEncoder,
   confirm: () => true,
   setTimeout, clearTimeout,
   console
@@ -148,8 +162,10 @@ const action = async (type, payload) => {
   store.set('the-cool.progress.v1', JSON.stringify({ 'guest-card': { status: 'known', updated: 101 } }));
   store.set('kelime-rotasi.points', JSON.stringify({ day: '2026-12-12', scores: { 'guest-card': 2 } }));
   context.window.openCommunity(container);
+  await delay(1); // Let Firebase's initial signed-out callback settle before the simulated login.
   await action('login', { nick: 'MaviMarti', league: true, importGuest: true });
   await until(() => database.users?.['student-1']?.week === '2026-12-07' && context.window.lastModel?.loggedIn && !context.window.lastModel.busy, 'first login and initial sync');
+  assert.equal(context.window.lastModel.canCreate, true, 'owner receives class creation capability');
   assert.equal(database.users['student-1'].nick, 'MaviMarti');
   assert.equal(database.users['student-1'].league, true, 'profile league opt-in stored');
   assert.equal(database.users['student-1'].cards['guest-card'].status, 'known', 'guest progress uploaded');
@@ -157,6 +173,9 @@ const action = async (type, payload) => {
   store.set('kr.student-1.kelime-rotasi.points', JSON.stringify({ day: '2026-12-12', scores: { 'quiz-card': 2 } }));
 
   await action('profile', { nick: 'MaviMarti2', league: true });
+  assert.equal(context.window.lastModel.notice, 'Profilin kaydedildi.');
+  await action('refresh');
+  assert.equal(context.window.lastModel.notice, 'İlerlemen eşitlendi.');
   assert.equal(database.users['student-1'].nick, 'MaviMarti2', 'profile nickname update synced');
   assert.equal(database.users['student-1'].days['2026-12-12']['quiz-card'], 2, 'signed-in point totals sync');
   assert.ok(database.league['2026-12-07']?.['student-1'], 'opted-in profile appears in weekly league');
@@ -178,6 +197,16 @@ const action = async (type, payload) => {
   currentLogin = { uid: 'student-2' };
   await action('login', { nick: 'Deniz', league: false, importGuest: false });
   await until(() => database.users?.['student-2']?.week === '2026-12-07' && context.window.lastModel?.loggedIn && !context.window.lastModel.busy, 'second login');
+  assert.equal(context.window.lastModel.canCreate, false, 'regular member does not receive class creation capability');
+  const roomCountBeforeBlockedCreate = Object.keys(database.rooms || {}).length;
+  await action('create', { name: 'Üye sınıfı' });
+  assert.equal(Object.keys(database.rooms || {}).length, roomCountBeforeBlockedCreate, 'regular member cannot create a class');
+  assert.match(context.window.lastModel.error, /sınıf|oluştur|yetki/i, 'blocked create has a visible error');
+  await action('profile', { nick: 'x', league: false });
+  assert.match(context.window.lastModel.error, /2–24/, 'invalid profile name is reported');
+  assert.equal(database.users['student-2'].nick, 'Deniz', 'invalid profile leaves saved nickname unchanged');
+  await action('profile', { nick: 'Deniz Yıldız', league: false });
+  assert.equal(database.users['student-2'].nick, 'Deniz Yıldız', 'valid profile update succeeds');
   await action('join', { code: roomId });
   assert.equal(database.users['student-2'].rooms[roomId], true, 'joining student stores room membership');
   assert.ok(database.rooms[roomId].members['student-2'], 'joining student syncs into room roster');
@@ -186,14 +215,18 @@ const action = async (type, payload) => {
   await action('play', { id: roomId });
   await until(() => !!database.rooms[roomId].results?.[roundId]?.['student-2'], 'challenge result write');
   assert.equal(context.window.duelSeed, roundId, 'shared challenge ID seeds the quiz');
-  assert.deepEqual(database.rooms[roomId].results[roundId]['student-2'], { nick: 'Deniz', score: 8, seconds: 43 });
+  assert.deepEqual(database.rooms[roomId].results[roundId]['student-2'], { nick: 'Deniz Yıldız', score: 8, seconds: 43 });
   await until(() => context.window.lastModel?.rooms?.find(room => room.id === roomId)?.challenge?.played, 'result reflected in room model');
+  assert.equal(context.window.lastModel.rooms.find(room => room.id === roomId).owner, false, 'member room model marks the viewer as non-owner');
 
   // A queued local card change is included by the next explicit profile sync.
   vm.runInContext("progress['joined-card']={status:'review',updated:909,due:8888888888888}; window.queueStudySync('joined-card')", context);
   await action('profile', { nick: 'Deniz', league: false });
   assert.equal(database.users['student-2'].cards['joined-card'].status, 'review', 'queued card progress syncs');
   assert.equal(database.users['student-2'].league, false, 'league opt-out is stored');
+  await action('leave', { id: roomId });
+  assert.equal(database.users['student-2'].rooms?.[roomId], undefined, 'leave removes member room link');
+  assert.equal(database.rooms[roomId].members?.['student-2'], undefined, 'leave removes member from roster');
   await action('logout');
   await until(() => context.window.lastModel?.loggedIn === false, 'second logout');
   assert.equal(context.window.lastModel.sync, 'idle');

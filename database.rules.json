@@ -32,7 +32,7 @@
         ".read": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists()",
         "meta": {
           ".read": "auth != null",
-          ".write": "auth != null && !data.exists() && newData.child('owner').val() == auth.uid && $room.matches(/^[A-Z0-9]{16}$/)",
+          ".write": "auth != null && auth.uid == '__OWNER_UID__' && !data.exists() && newData.child('owner').val() == auth.uid && $room.matches(/^[A-Z0-9]{16}$/)",
           ".validate": "newData.hasChildren(['name','owner'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length <= 48"

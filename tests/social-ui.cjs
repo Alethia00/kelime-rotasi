@@ -1,0 +1,26 @@
+const assert = require('node:assert/strict');
+global.window = {};
+require('../social-ui.js');
+const drafts = [];
+const root = {querySelectorAll:()=>drafts, dataset:{},querySelector:()=>null};
+const render = model => {
+  window.renderSocial(root, model, ()=>{});
+  return root.innerHTML;
+};
+const member = {loggedIn:true,nick:'Öğrenci',canCreate:false};
+assert.doesNotMatch(render({}),/Yeni sınıf kur|Kodla katıl/);
+assert.doesNotMatch(render(member),/Yeni sınıf kur|Düello başlat/);
+assert.match(render(member),/Kodla katıl/);
+assert.match(render({...member,canCreate:true}),/Yeni sınıf kur/);
+const room = {id:'ABCD',name:'Sınıf',code:'ABCD',members:[]};
+assert.match(render({...member,rooms:[room]}),/Sınıftan ayrıl/);
+assert.doesNotMatch(render({...member,rooms:[room]}),/Düello başlat/);
+const owner = {...member,canCreate:true,rooms:[{...room,owner:true}]};
+assert.doesNotMatch(render(owner),/Sınıftan ayrıl/);
+assert.match(render(owner),/Düello başlat/);
+const input={dataset:{}};
+root.querySelector=()=>input;
+drafts.push({form:{dataset:{socialForm:'profile'}},name:'nick',value:'Yeni ad'});
+render({...member,notice:'İlerlemen eşitlendi.'});
+assert.equal(input.value,'Yeni ad');
+console.log('Guest, owner, member controls and draft retention passed.');

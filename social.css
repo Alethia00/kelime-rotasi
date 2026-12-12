@@ -681,3 +681,28 @@
 .social-page input {
   min-width: 0;
 }
+.social-join-grid > :only-child {
+  grid-column: 1/-1;
+}
+.social-success {
+  color: var(--good-text);
+  background: var(--good);
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.social-room h3 {
+  overflow-wrap: anywhere;
+}
+.social-code-label button {
+  color: var(--primary);
+  background: transparent;
+  border: 0;
+  font-size: 0.8rem;
+  padding: 7px 0;
+  justify-self: end;
+}
+.social-actions .social-button:disabled {
+  opacity: 0.65;
+}

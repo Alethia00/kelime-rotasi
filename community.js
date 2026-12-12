@@ -1,5 +1,14 @@
 'use strict';
 (() => {
+  // UI hint only. Firebase checks the signed-in UID before accepting a new class.
+  const ownerHash = '22a22c2747300329879948c601d12787750549e204d9d248eb67203592ede112';
+  async function canCreate(uid) {
+    if (!crypto.subtle) return false;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uid));
+    return (
+      Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === ownerHash
+    );
+  }
   const F = window.RotaFirebase;
   const app = F.initializeApp({
     apiKey: 'AIzaSyARt9HfqayxZZwoRQn7gR4i95jjJLelL8s',
@@ -45,7 +54,9 @@
     };
     m.error =
       e.userMessage || messages[e.code] || 'İşlem tamamlanamadı. Bağlantını kontrol edip yeniden dene.';
-    m.sync = 'error';
+    m.notice = '';
+    if (!e.userMessage) m.sync = 'error';
+    if (e.userMessage && m.sync === 'syncing') m.sync = 'synced';
     m.busy = false;
     render();
   }
@@ -174,7 +185,6 @@
       if (Object.keys(updates).length) await F.update(ref(), updates);
       if (token !== version) return;
       m.sync = 'synced';
-      m.error = '';
       redraw();
     };
     syncing = syncing.catch(() => {}).then(work);
@@ -220,6 +230,9 @@
     }
     const uid = user.uid,
       token = version;
+    const owner = await canCreate(uid);
+    if (token !== version) return;
+    m.canCreate = owner;
     m.loggedIn = true;
     m.busy = true;
     m.sync = 'syncing';
@@ -272,7 +285,16 @@
   async function act(type, p = {}) {
     if (m.busy && type !== 'logout') return;
     m.error = '';
+    m.notice = '';
     try {
+      if (type === 'create' && !m.canCreate) warn('Yalnızca yönetici sınıf kurabilir.');
+      if (type === 'leave' && m.rooms.find((r) => r.id === p.id)?.owner)
+        warn('Sınıf sahibi sınıftan ayrılamaz.');
+      if (
+        type === 'leave' &&
+        !confirm('Sınıftan ayrılmak istiyor musun? Tekrar katılmak için sınıf koduna ihtiyacın olacak.')
+      )
+        return;
       if (type === 'login' && !p.nick) p.nick = 'Gezgin' + code().slice(0, 4);
       if (['login', 'profile'].includes(type) && !/^[\p{L}\p{N} _-]{2,24}$/u.test(p.nick))
         warn('Takma ad için 2–24 harf, rakam, boşluk, - veya _ kullan.');
@@ -324,6 +346,7 @@
         return;
       }
       m.busy = true;
+      m.sync = 'syncing';
       render();
       if (type === 'profile') {
         const patch = { [base + 'nick']: p.nick, [base + 'league']: p.league };
@@ -333,6 +356,7 @@
       if (type === 'create' || type === 'join') {
         const id = type === 'create' ? code() : p.code.toUpperCase();
         if (!codeRE.test(id)) warn('16 karakterlik sınıf kodunu kontrol et.');
+        if (type === 'join' && m.codes?.includes(id)) warn('Zaten bu sınıftasın.');
         const path = 'rooms/' + id + '/meta';
         if (type === 'create') {
           if (!p.name || p.name.length > 32) warn('Sınıf adı 1–32 karakter olmalı.');
@@ -352,12 +376,22 @@
         if (!room?.owner) warn('Düelloyu sınıf sahibi başlatabilir.');
         if (room.challenge && !confirm('Mevcut tur kapanacak. Yeni düello başlasın mı?')) {
           m.busy = false;
+          m.sync = 'synced';
           render();
           return;
         }
         await F.set(ref('rooms/' + p.id + '/challenge'), code());
       }
       await sync();
+      if (uid !== accountId) return;
+      m.notice = {
+        profile: 'Profilin kaydedildi.',
+        refresh: 'İlerlemen eşitlendi.',
+        create: 'Sınıf kuruldu.',
+        join: 'Sınıfa katıldın.',
+        leave: 'Sınıftan ayrıldın.',
+        challenge: 'Düello başladı.',
+      }[type];
       m.busy = false;
       render();
       observe();
@@ -367,6 +401,8 @@
     }
   }
   window.openCommunity = (container) => {
+    m.notice = '';
+    m.error = '';
     view = container;
     duel = false;
     render();
@@ -381,7 +417,7 @@
   F.onAuthStateChanged(
     auth,
     (user) => {
-      if (user || accountId) connected(user).catch(error);
+      if ((user?.uid || '') !== accountId) connected(user).catch(error);
     },
     error,
   );
