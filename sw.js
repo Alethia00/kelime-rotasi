@@ -1,9 +1,9 @@
 'use strict';
 
-const cacheName = `the-cool:${self.registration.scope}:v4`;
+const cacheName = `the-cool:${self.registration.scope}:v5`;
 const assets = [
   './', './index.html', './styles.css', './study.js', './app.js', './data/vocab.js',
-  './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png',
+  './practice.js', './practice.css', './library.js', './library.css', './stats.js', './stats.css', './portal.js', './portal.css', './assets/valley.svg', './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png',
 ];
 const assetUrls = new Set(assets.map((path) => new URL(path, self.registration.scope).href));
 

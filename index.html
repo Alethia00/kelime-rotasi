@@ -14,6 +14,14 @@
   <script defer src="./data/vocab.js"></script>
   <script defer src="./study.js"></script>
   <script defer src="./app.js"></script>
+  <link rel="stylesheet" href="./practice.css">
+  <script defer src="./practice.js"></script>
+  <link rel="stylesheet" href="./library.css">
+  <script defer src="./library.js"></script>
+  <link rel="stylesheet" href="./stats.css">
+  <script defer src="./stats.js"></script>
+  <link rel="stylesheet" href="./portal.css">
+  <script defer src="./portal.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -22,19 +30,24 @@
         <img class="brand-icon" src="./assets/icon-192.png" alt="" width="44" height="44">
         <div><strong>Kelime Rotası</strong><small>İngilizce · A2+</small></div>
       </div>
-      <div class="tools"><button id="points" class="quiet" aria-expanded="false" aria-controls="rules"></button>
+      <nav id="tabs" aria-label="Ana menü"></nav><div class="tools"><button id="points" class="quiet" aria-expanded="false" aria-controls="rules"></button>
       <button id="theme" class="quiet theme" type="button"><span aria-hidden="true">◐</span><span id="theme-label">Koyu tema</span></button></div>
     </div>
     <p id="rules" hidden>Bugün · Quizde doğru cevap 1 puan, ipucusuz eksiksiz yazma 2 puan. Her kelimeden günde en fazla 2 puan kazanırsın. Puanların bu tarayıcıda saklanır.</p>
   </header>
 
+  <dialog id="themes" aria-label="Tema seç"><form method="dialog"><h2>Tema seç</h2><button aria-label="Kapat">×</button></form><div></div></dialog>
   <main class="shell">
+    <div id="portal"></div>
+    <div id="study" hidden>
     <h1>Kelime çalış<span>.</span></h1>
     <nav class="modes" aria-label="Çalışma modları">
       <button type="button" data-mode="flash" aria-pressed="true"><span aria-hidden="true">▤</span> Kelime kartları</button>
       <button type="button" data-mode="writing" aria-pressed="false"><span aria-hidden="true">✎</span> Boşluk doldur</button>
       <button type="button" data-mode="match" aria-pressed="false"><span aria-hidden="true">⊞</span> Eşleştir</button>
       <button type="button" data-mode="quiz" aria-pressed="false"><span aria-hidden="true">◉</span> Mini quiz</button>
+      <button data-mode="listen">Dinleme</button>
+      <button data-mode="exam">Sınav</button>
     </nav>
 
     <div class="layout">
@@ -90,7 +103,7 @@
         <p id="announcement" class="sr-only" role="status"></p>
       </div>
     </div>
-    <noscript><p>Çalışma modlarını açmak için tarayıcında JavaScript’i etkinleştir.</p></noscript>
+    </div><noscript><p>Çalışma modlarını açmak için tarayıcında JavaScript’i etkinleştir.</p></noscript>
   </main>
 </body>
 </html>

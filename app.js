@@ -104,7 +104,8 @@ function roundDeck() {
   if (!daily) return flashOrder(state.pool, progress, state.randomize);
   const now = Date.now();
   const cards = state.randomize ? shuffle(state.pool) : state.pool;
-  const due = cards.filter(item => progress[item.id]?.due <= now);
+  const due = cards.filter(item => progress[item.id]?.due <= now)
+    .sort((a,b) => progress[a.id].due - progress[b.id].due);
   const fresh = cards.filter(item => !progress[item.id]);
   const later = cards.filter(item => progress[item.id]?.due > now);
   return [...due, ...fresh, ...later].slice(0, 10);
@@ -171,10 +172,11 @@ function announce(message) {
 }
 
 function applyPreferences() {
-  const dark = state.theme === 'dark';
+  const dark = ['dark','midnight','amoled'].includes(state.theme);
+  document.documentElement.dataset.palette = state.theme;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#151d1b' : '#f6f4ed';
-  $('theme-label').textContent = dark ? 'Açık tema' : 'Koyu tema';
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
+  $('theme-label').textContent = 'Tema seç';
   $('direction-label').textContent = state.reversed ? 'TR → EN' : 'EN → TR';
   $('direction').setAttribute('aria-label', `Soru yönü · ${state.reversed ? 'Türkçeden İngilizceye' : 'İngilizceden Türkçeye'}`);
   $('accent').value = state.accent;
@@ -202,6 +204,7 @@ function renderFilters() {
 }
 
 function renderFilterSummary() {
+  if (listScope) { $('filter-summary').textContent = 'Listem'; return; }
   const parts = [];
   if (state.lesson) parts.push(`Ders ${state.lesson}`);
   else if (state.units.size === allUnits.length) parts.push('Tümü');
@@ -220,7 +223,9 @@ function activeLesson(item) {
   return state.lesson || lessonsFor(item).find((lesson) => state.units.has(Number(lesson[0]))) || item.lesson;
 }
 
+let listScope = null;
 function scopedItems() {
+  if (listScope) return listScope;
   return sorted(data.filter((item) => (!state.tier || item.tier === state.tier) && lessonsFor(item).some((lesson) =>
     state.units.has(Number(lesson[0])) && (!state.lesson || lesson === state.lesson))));
 }
@@ -243,6 +248,7 @@ function renderStats() {
 }
 
 function mark(item, known) {
+  window.trackStudy?.(item, known);
   progress[item.id] = reviewRecord(progress[item.id], known);
   save(progressKey, progress);
   renderStats();
@@ -250,6 +256,7 @@ function mark(item, known) {
 }
 
 function resetSession() {
+  window.stopPractice?.();
   clearInterval(matchTimer);
   clearTimeout(matchFeedback);
   state.scope = scopedItems();
@@ -286,7 +293,8 @@ function renderActivity() {
       : empty('Bu kapsamda kelime yok', 'Başka bir ünite, ders veya seviye seç.');
     return;
   }
-  renderers[state.mode]();
+  if (renderers[state.mode]) renderers[state.mode]();
+  else window.startPractice(state.mode, state.pool);
 }
 
 function meter(position, total) {
@@ -353,6 +361,7 @@ function moveFlash(amount) {
   const flash = state.flash;
   flash.index = Math.max(0, Math.min(flash.deck.length, flash.index + amount));
   flash.flipped = false;
+  window.rememberRound?.();
   renderFlash();
 }
 
@@ -565,6 +574,7 @@ function selectMatch(button) {
   if (!english || !turkish) return;
   if (english.id === turkish.id) {
     playEffect(true);
+    window.trackStudy?.(english, true);
     game.matched.add(english.id);
     game.selected = {};
     announce(`${english.word} · doğru eşleşme`);
@@ -765,7 +775,7 @@ activity.addEventListener('pointerup', (event) => {
 activity.addEventListener('pointercancel', endDrag);
 
 document.addEventListener('keydown', (event) => {
-  if (state.mode !== 'flash' || !state.pool.length || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+  if ($('study').hidden || $('themes').open || state.mode !== 'flash' || !state.pool.length || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
       event.target.closest('input, select, textarea, [contenteditable]')) return;
   if (!state.flash.deck[state.flash.index] && event.key !== 'ArrowLeft') return;
   const shortcuts = { ' ': flipCard, ArrowLeft: () => moveFlash(-1), ArrowRight: () => moveFlash(1), '1': () => rateFlash(false), '2': () => rateFlash(true) };
@@ -786,6 +796,7 @@ document.querySelector('.modes').addEventListener('click', (event) => {
 $('units').addEventListener('click', (event) => {
   const button = event.target.closest('[data-unit]');
   if (!button) return;
+  listScope = null;
   const unit = Number(button.dataset.unit);
   if (button.dataset.unit === 'all') state.units = new Set(allUnits);
   else if (state.units.size === allUnits.length) state.units = new Set([unit]);
@@ -809,6 +820,7 @@ for (const [id, property, getter] of [
   ['shuffle', 'randomize', (control) => control.checked],
 ]) {
   $(id).addEventListener('change', (event) => {
+    if (id === 'lesson' || id === 'tier') listScope = null;
     state[property] = getter(event.target);
     resetSession();
   });
@@ -822,9 +834,7 @@ $('direction').addEventListener('click', () => {
   if (state.mode === 'flash' || state.mode === 'quiz') resetSession();
 });
 $('theme').addEventListener('click', () => {
-  state.theme = state.theme === 'dark' ? 'light' : 'dark';
-  applyPreferences();
-  savePreferences();
+  $('themes').showModal();
 });
 
 $('effects').addEventListener('change', savePreferences);
@@ -850,11 +860,14 @@ $('undo').onclick = () => {
   save(progressKey, progress);
   renderStats();
   renderFlash();
+  window.rememberRound?.();
+  window.undoStudy?.();
   announce('Son işaretleme geri alındı.');
 };
 $('chart').onclick = event => {
   const button = event.target.closest('[data-chart]');
   if (!button) return;
+  listScope = null;
   state.units = new Set([Number(button.dataset.chart)]);
   state.lesson = '';
   state.tier = 0;
