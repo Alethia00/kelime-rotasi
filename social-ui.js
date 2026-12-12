@@ -15,6 +15,7 @@
   const number = (value) => Number(value || 0).toLocaleString('tr-TR');
 
   window.renderSocial = function renderSocial(container, model = {}, action = () => {}) {
+    window.capturePanels?.(container);
     const drafts = [...container.querySelectorAll('[data-social-form] input[data-edited]')].map((input) => ({
       name: input.name,
       value: input.value,
@@ -110,6 +111,7 @@
         return `<article class="social-room"><div class="social-room-head"><div><span class="social-eyebrow">ÖZEL SINIF</span><h3>${esc(room.name)}</h3></div><span class="social-code-label">KATILIM KODU <b>${esc(room.code || '—')}</b><button type="button" data-copy="${esc(room.code)}">Kodu kopyala</button></span></div>
         <div class="social-subhead"><strong>Sınıf arkadaşları</strong><span>${members.length} üye</span></div>
         ${members.length ? `<ul class="social-members">${members.map((person, i) => `<li><span class="social-avatar" aria-hidden="true">${esc(initials(person.nick))}</span><strong>${esc(person.nick)}</strong><span class="social-score">${number(person.score)} <small>puan</small></span></li>`).join('')}</ul>` : '<p class="social-empty">Bu sınıfta henüz üye yok.</p>'}
+        ${window.classPanel?.(room) || ''}
         ${contest}${room.owner && challenge?.played ? `<button class="social-button social-button-quiet" data-social-action="challenge" data-id="${esc(room.id)}">Yeni düello başlat</button>` : ''}${room.owner ? '<p class="social-note">Sınıf yöneticisi sensin.</p>' : `<button class="social-link social-leave" type="button" data-social-action="leave" data-id="${esc(room.id)}" ${m.busy ? 'disabled' : ''}>Sınıftan ayrıl</button>`}</article>`;
       })
       .join('');
@@ -120,9 +122,9 @@
       <section class="social-card social-classes" aria-labelledby="social-classes-title">
         <div class="social-card-head"><div><span class="social-eyebrow">ARKADAŞLARINLA</span><h2 id="social-classes-title">Özel sınıflar</h2></div><span class="social-pill">${m.rooms.length} sınıf</span></div>
         <p class="social-muted">Kodu bilen herkes katılabilir. Sınıf kodunu yalnızca arkadaşlarınla paylaş.</p>
-        <div class="social-room-grid">${rooms || `<div class="social-empty social-empty-wide"><span aria-hidden="true">⌂</span><strong>Henüz bir sınıfta değilsin</strong><small>${m.canCreate ? 'Yeni sınıf kur veya kodla katıl.' : 'Yöneticinin verdiği kodla sınıfa katıl.'}</small></div>`}</div>
+        <div class="social-room-grid">${rooms || `<div class="social-empty social-empty-wide"><span aria-hidden="true">⌂</span><strong>Henüz bir sınıfta değilsin</strong><small>${m.canCreate ? 'Sınıf kurduğunda yönetim paneli burada açılacak.' : 'Yöneticinin verdiği kodla sınıfa katıl.'}</small></div>`}</div>
         <div class="social-join-grid">
-          ${m.canCreate ? `<form class="social-create" data-social-form="create"><h3>Yeni sınıf kur</h3><p>Küçük bir çalışma grubu oluştur.</p><label class="sr-only" for="social-room-name">Sınıf adı</label><div class="social-inline"><input id="social-room-name" name="name" maxlength="32" placeholder="Sınıf adı" required><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>Kur <span aria-hidden="true">+</span></button></div></form>` : ''}
+          ${m.canCreate ? `<form class="social-create" data-social-form="create"><h3>Yeni sınıf kur</h3><p>Ödev, duyuru ve haftalık raporlar için bir sınıf oluştur.</p><label class="sr-only" for="social-room-name">Sınıf adı</label><div class="social-inline"><input id="social-room-name" name="name" maxlength="32" placeholder="Sınıf adı" required><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>Kur <span aria-hidden="true">+</span></button></div></form>` : ''}
           <form class="social-join" data-social-form="join"><h3>Kodla katıl</h3><p>Sınıf sahibinden kodu iste.</p><label class="sr-only" for="social-room-code">Katılım kodu</label><div class="social-inline"><input id="social-room-code" name="code" maxlength="16" placeholder="Katılım kodu" autocomplete="off" required><button class="social-button social-button-quiet" type="submit" ${m.busy ? 'disabled' : ''}>Katıl <span aria-hidden="true">→</span></button></div></form>
         </div>
       </section>`
@@ -144,10 +146,11 @@
       input.checked = d.checked;
       input.dataset.edited = 'true';
     }
+    window.bindPanels?.(container, action);
     container.dataset.notice = m.notice || '';
     if (m.error) container.querySelector('[role=alert]')?.scrollIntoView({ block: 'nearest' });
     container.oninput = (e) => {
-      if (e.target.matches('input')) e.target.dataset.edited = 'true';
+      if (e.target.matches('[data-social-form] input')) e.target.dataset.edited = 'true';
     };
     container.onsubmit = (event) => {
       const form = event.target.closest('[data-social-form]');

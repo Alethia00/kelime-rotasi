@@ -75,16 +75,180 @@
           if (token === version) fn(s.val() || {});
         },
         (e) => {
-          if (token === version) error(e);
+          if (token !== version) return;
+          if (
+            typeof path === 'string' &&
+            path.startsWith('rooms/') &&
+            /permission/i.test(e.code || e.message)
+          ) {
+            const id = path.split('/')[1];
+            m.rooms = m.rooms.filter((room) => room.id !== id);
+            m.codes = (m.codes || []).filter((code) => code !== id);
+            duel = false;
+            render();
+            return;
+          }
+          error(e);
         },
       ),
     );
   }
+  function weeklyReport(rows, members, week) {
+    let participants = 0,
+      attempts = 0,
+      correct = 0;
+    const counts = new Map();
+    const start = Date.parse(week + 'T00:00:00+03:00');
+    const points = members.reduce((n, x) => n + x.score, 0);
+    for (const person of members) {
+      if (person.me) continue;
+      let participated = false;
+      for (const result of Object.values(rows?.[person.uid] || {})) {
+        if (!(result.at >= start && result.at < start + 604800000)) continue;
+        participated = true;
+        attempts += result.total;
+        correct += result.correct;
+        for (const id of Object.keys(result.misses || {})) counts.set(id, (counts.get(id) || 0) + 1);
+      }
+      if (participated) participants++;
+    }
+    const misses = Array.from(counts, ([id, count]) => ({
+      word: window.VOCAB?.find((x) => x.id === id)?.word || id,
+      count,
+    }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+    return { week, participants, attempts, correct, points, misses };
+  }
+  const management = ['rename', 'rotate', 'kick', 'deleteRoom', 'assign', 'announce', 'share'];
+  async function manage(type, p, uid) {
+    const id = p.id,
+      room = m.rooms.find((x) => x.id === id);
+    if (!room || (type !== 'share' && !(room.owner && m.canCreate)))
+      warn('Bu işlem için sınıf yöneticisi olmalısın.');
+    const base = 'rooms/' + id + '/',
+      patch = {};
+    if (type === 'rename') {
+      const name = String(p.name || '').trim();
+      if (!name || name.length > 32) warn('Sınıf adı 1–32 karakter olmalı.');
+      patch[base + 'meta/name'] = name;
+    }
+    if (type === 'rotate') {
+      const savedCode = (await F.get(ref(base + 'meta/code'))).val();
+      if (savedCode !== room.code) warn('Kod başka bir cihazdan değişti. Önce eşitle.');
+      let next;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = code();
+        if (candidate !== room.code && !(await F.get(ref('invites/' + candidate))).exists()) {
+          next = candidate;
+          break;
+        }
+      }
+      if (!next) warn('Yeni kod oluşturulamadı. Tekrar dene.');
+      patch['invites/' + room.code] = null;
+      patch['invites/' + next] = id;
+      patch[base + 'meta/code'] = next;
+    }
+    if (type === 'announce') {
+      const text = String(p.text || '').trim();
+      if (!text || text.length > 400) warn('Duyuru 1–400 karakter olmalı.');
+      patch[base + 'announcement'] = { text, at: { '.sv': 'timestamp' } };
+    }
+    if (type === 'assign') {
+      const title = String(p.title || '').trim(),
+        unit = Number(p.unit),
+        count = Number(p.count);
+      if (
+        !title ||
+        title.length > 100 ||
+        !Number.isInteger(unit) ||
+        unit < 1 ||
+        unit > 8 ||
+        ![5, 10, 20].includes(count)
+      )
+        warn('Ödev alanlarını kontrol et.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p.due) || p.due < scoreDay())
+        warn('Bugünü veya sonraki bir tarihi seç.');
+      patch[base + 'homework'] = { id: code(), title, unit, count, due: p.due };
+    }
+    if (type === 'share') {
+      patch['users/' + uid + '/sharing/' + id] = p.enabled ? true : null;
+      if (!p.enabled) patch['reports/' + id + '/' + uid] = null;
+    }
+    if (type === 'kick') {
+      if (p.uid === uid || !room.members.some((x) => x.uid === p.uid)) warn('Bu üye çıkarılamaz.');
+      patch[base + 'members/' + p.uid] = null;
+      patch['blocked/' + id + '/' + p.uid] = true;
+      patch['users/' + p.uid + '/rooms/' + id] = null;
+      patch['reports/' + id + '/' + p.uid] = null;
+    }
+    if (type === 'deleteRoom') {
+      const current = (await F.get(ref('rooms/' + id))).val();
+      if (!current?.meta || current.meta.owner !== uid) warn('Sınıf bulunamadı.');
+      for (const memberId of Object.keys(current.members || {}))
+        patch['users/' + memberId + '/rooms/' + id] = null;
+      patch['rooms/' + id] = null;
+      patch['reports/' + id] = null;
+      patch['blocked/' + id] = null;
+      patch['invites/' + current.meta.code] = null;
+    }
+    await F.update(ref(), patch);
+  }
+  function runHomework(id, uid) {
+    const room = m.rooms.find((x) => x.id === id),
+      task = room?.homework;
+    if (!task || task.done) return;
+    if (task.due < scoreDay()) warn('Bu ödevin teslim tarihi geçti.');
+    const arena = document.createElement('div');
+    const token = version;
+    duel = true;
+    view.replaceChildren(arena);
+    window.startHomework(
+      arena,
+      task,
+      async (result) => {
+        if (token !== version) return;
+        try {
+          const current = (await F.get(ref('rooms/' + id + '/homework'))).val();
+          if (current?.id !== task.id || task.due < scoreDay()) warn('Ödev değişti veya süresi doldu.');
+          const patch = { ['users/' + uid + '/completed/' + id + '/' + task.id]: true };
+          if (room.sharing && !room.owner)
+            patch['reports/' + id + '/' + uid + '/' + task.id] = { ...result, at: { '.sv': 'timestamp' } };
+          await F.update(ref(), patch);
+          if (token !== version) return;
+          await sync();
+          duel = false;
+          m.notice = 'Ödev tamamlandı. ' + result.correct + ' / ' + result.total + ' doğru.';
+          render();
+          observe();
+        } catch (e) {
+          duel = false;
+          error(e);
+        }
+      },
+      () => {
+        duel = false;
+        render();
+      },
+    );
+  }
+
   function observe() {
     unsubscribe();
     if (!accountId || !view?.isConnected) return;
     const uid = accountId,
       week = monday();
+    listen('users/' + uid + '/rooms', (links) => {
+      const removed = m.rooms.filter((room) => !links[room.id]);
+      if (!removed.length) return;
+      m.rooms = m.rooms.filter((room) => links[room.id]);
+      m.codes = (m.codes || []).filter((id) => links[id]);
+      if (!m.busy) {
+        duel = false;
+        m.notice = 'Sınıf listen güncellendi.';
+        render();
+      }
+    });
     if (m.league)
       listen(F.query(ref('league/' + week), F.orderByChild('score'), F.limitToLast(20)), (list) => {
         m.leaders = Object.entries(list)
@@ -92,18 +256,39 @@
           .sort((a, b) => b.score - a.score);
         redraw();
       });
-    for (const id of m.codes || [])
+    for (const id of m.codes || []) {
+      let records = {};
+      if (m.canCreate)
+        listen('reports/' + id, (rows) => {
+          records = rows;
+          const room = m.rooms.find((x) => x.id === id);
+          if (room) {
+            room.report = weeklyReport(rows, room.members, week);
+            redraw();
+          }
+        });
       listen('rooms/' + id, (r) => {
-        if (!r.meta) return;
+        if (!r.meta || !r.members?.[uid]) {
+          m.rooms = m.rooms.filter((x) => x.id !== id);
+          redraw();
+          return;
+        }
         const round = r.challenge,
           scores = r.results?.[round] || {};
         const room = {
           id,
-          code: id,
+          code: r.meta.code || id,
+          announcement: r.announcement || null,
+          sharing: !!m.sharing?.[id],
+          homework: r.homework
+            ? { ...r.homework, total: r.homework.count, done: !!m.completed?.[id]?.[r.homework.id] }
+            : null,
           name: r.meta.name,
           owner: r.meta.owner === uid,
-          members: Object.values(r.members || {}).map((x) => ({
+          members: Object.entries(r.members || {}).map(([key, x]) => ({
             ...x,
+            uid: key,
+            me: key === uid,
             score: x.week === week ? x.score : 0,
           })),
           challenge: round
@@ -114,14 +299,17 @@
               }
             : null,
         };
+        if (room.owner) room.report = weeklyReport(records, room.members, week);
         m.rooms = [...m.rooms.filter((x) => x.id !== id), room].sort((a, b) =>
           a.name.localeCompare(b.name, 'tr'),
         );
         redraw();
       });
+    }
   }
   function redraw() {
-    if (!view?.contains(document.activeElement) || !document.activeElement.matches('input')) render();
+    if (!view?.contains(document.activeElement) || !document.activeElement.matches('input,textarea,select'))
+      render();
   }
   function mergeScores(a, b) {
     const merged = { ...a };
@@ -173,6 +361,8 @@
       window.refreshHome?.();
       m.nick = user.nick;
       m.league = !!user.league;
+      m.sharing = user.sharing || {};
+      m.completed = user.completed || {};
       m.codes = Object.keys(user.rooms || {}).filter((id) => codeRE.test(id));
       m.rooms = m.rooms.filter((r) => m.codes.includes(r.id));
       const score = Object.values(user.days || {}).reduce(
@@ -315,6 +505,10 @@
       const uid = accountId,
         base = 'users/' + uid + '/',
         week = monday();
+      if (type === 'homework') {
+        runHomework(p.id, uid);
+        return;
+      }
       if (type === 'play') {
         const room = m.rooms.find((r) => r.id === p.id),
           round = room?.challenge;
@@ -353,21 +547,35 @@
         if (!p.league) patch['league/' + week + '/' + uid] = null;
         await F.update(ref(), patch);
       }
+      if (management.includes(type)) await manage(type, p, uid);
       if (type === 'create' || type === 'join') {
-        const id = type === 'create' ? code() : p.code.toUpperCase();
-        if (!codeRE.test(id)) warn('16 karakterlik sınıf kodunu kontrol et.');
-        if (type === 'join' && m.codes?.includes(id)) warn('Zaten bu sınıftasın.');
-        const path = 'rooms/' + id + '/meta';
+        const invite = type === 'create' ? code() : p.code.trim().toUpperCase();
+        if (!codeRE.test(invite)) warn('16 karakterlik sınıf kodunu kontrol et.');
+        const id = type === 'create' ? code() : (await F.get(ref('invites/' + invite))).val();
+        if (!id || !codeRE.test(id)) warn('Kod bulunamadı veya yenilendi.');
+        if (m.codes?.includes(id)) warn('Zaten bu sınıftasın.');
+        const patch = {
+          [base + 'rooms/' + id]: true,
+          ['rooms/' + id + '/members/' + uid]: { nick: m.nick, score: 0, week, invite },
+        };
         if (type === 'create') {
+          if (
+            (await F.get(ref('invites/' + invite))).exists() ||
+            (await F.get(ref('rooms/' + id + '/meta'))).exists()
+          )
+            warn('Kod çakışması oldu. Tekrar dene.');
           if (!p.name || p.name.length > 32) warn('Sınıf adı 1–32 karakter olmalı.');
-          await F.set(ref(path), { name: p.name, owner: uid });
-        } else if (!(await F.get(ref(path))).exists()) warn('Bu kodla bir sınıf bulunamadı.');
-        await F.set(ref(base + 'rooms/' + id), true);
+          patch['rooms/' + id + '/meta'] = { name: p.name, owner: uid, code: invite };
+          patch['invites/' + invite] = id;
+        } else if ((await F.get(ref('blocked/' + id + '/' + uid))).exists()) warn('Bu sınıfa katılamazsın.');
+        await F.update(ref(), patch);
       }
       if (type === 'leave') {
         unsubscribe();
         await F.update(ref(), {
           [base + 'rooms/' + p.id]: null,
+          [base + 'sharing/' + p.id]: null,
+          ['reports/' + p.id + '/' + uid]: null,
           ['rooms/' + p.id + '/members/' + uid]: null,
         });
       }
@@ -385,6 +593,13 @@
       await sync();
       if (uid !== accountId) return;
       m.notice = {
+        rename: 'Sınıf adı güncellendi.',
+        rotate: 'Yeni kod hazır. Eski kod geçersiz.',
+        kick: 'Üye çıkarıldı.',
+        deleteRoom: 'Sınıf silindi.',
+        announce: 'Duyuru sınıfta yayımlandı.',
+        assign: 'Ödev sınıfa verildi.',
+        share: p.enabled ? 'Ödev paylaşımı açıldı.' : 'Ödev paylaşımı kapatıldı.',
         profile: 'Profilin kaydedildi.',
         refresh: 'İlerlemen eşitlendi.',
         create: 'Sınıf kuruldu.',

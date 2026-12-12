@@ -1,0 +1,315 @@
+.class-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 13px;
+  color: var(--ink);
+  font-size: 0.79rem;
+}
+.class-panel-kicker {
+  display: block;
+  color: var(--muted);
+  font-size: 0.61rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+.class-panel-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.class-panel-announcement,
+.class-panel-homework,
+.class-panel-share,
+.class-panel-report,
+.class-panel-manage {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.class-panel-announcement {
+  padding: 11px 13px;
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--line));
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+.class-panel-announcement p {
+  margin: 5px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.class-panel-homework {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+}
+.class-panel-homework-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.class-panel-homework-copy strong {
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.class-panel-homework-copy small {
+  color: var(--muted);
+  font-size: 0.69rem;
+}
+.class-panel-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 0.73rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.class-panel-button:hover {
+  background: var(--primary-hover);
+}
+.class-panel-share {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+.class-panel-share input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+.class-panel-share strong,
+.class-panel-share small {
+  display: block;
+}
+.class-panel-share strong {
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.class-panel-share small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.4;
+}
+.class-panel-details {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.class-panel-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 41px;
+  padding: 10px 12px;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.class-panel-details > summary::-webkit-details-marker {
+  display: none;
+}
+.class-panel-details > summary::after {
+  content: '+';
+  color: var(--muted);
+  font-size: 1rem;
+}
+.class-panel-details[open] > summary::after {
+  content: '−';
+}
+.class-panel-report,
+.class-panel-manage {
+  margin: 0 8px 8px;
+  padding: 11px;
+  background: var(--surface-soft);
+}
+.class-panel-report p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.67rem;
+  line-height: 1.45;
+}
+.class-panel-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.class-panel-metrics span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 6px;
+  border-radius: 9px;
+  background: var(--surface);
+  text-align: center;
+}
+.class-panel-metrics strong {
+  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+}
+.class-panel-metrics small {
+  color: var(--muted);
+  font-size: 0.58rem;
+}
+.class-panel-report h4 {
+  margin: 12px 0 5px;
+  font-size: 0.69rem;
+}
+.class-panel-report ul,
+.class-panel-members {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.class-panel-report li,
+.class-panel-members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.7rem;
+}
+.class-panel-report li span {
+  overflow-wrap: anywhere;
+}
+.class-panel-report > small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 0.63rem;
+}
+.class-panel-report .class-panel-week {
+  text-align: right;
+}
+.class-panel-manage {
+  display: grid;
+  gap: 11px;
+}
+.class-panel-manage form {
+  display: grid;
+  gap: 7px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.class-panel-manage label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.67rem;
+  font-weight: 700;
+}
+.class-panel-manage label small {
+  font-size: 0.62rem;
+  font-weight: 500;
+}
+.class-panel-manage input,
+.class-panel-manage select,
+.class-panel-manage textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.73rem;
+}
+.class-panel-manage textarea {
+  resize: vertical;
+}
+.class-panel-fields {
+  display: grid;
+  grid-template-columns: 0.7fr 0.8fr 1.2fr;
+  gap: 7px;
+}
+.class-panel-danger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding-top: 1px;
+}
+.class-panel-text-button {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.class-panel-text-button:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.class-panel-text-button.is-danger:hover {
+  color: var(--bad-text, #9c4141);
+}
+.class-panel-members {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.class-panel-members li > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.class-panel-members strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+.class-panel-members small {
+  color: var(--muted);
+  font-size: 0.61rem;
+}
+@media (max-width: 520px) {
+  .class-panel-homework {
+    align-items: flex-start;
+  }
+  .class-panel-homework .class-panel-button {
+    max-width: 42%;
+    white-space: normal;
+  }
+  .class-panel-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .class-panel-fields label:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .class-panel * {
+    scroll-behavior: auto;
+  }
+}

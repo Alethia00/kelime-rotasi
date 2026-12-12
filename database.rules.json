@@ -3,7 +3,12 @@
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid"
+        ".write": "auth != null && auth.uid == $uid",
+        "rooms": {
+          "$room": {
+            ".write": "auth != null && auth.uid == '__OWNER_UID__' && !newData.exists()"
+          }
+        }
       }
     },
     "league": {
@@ -29,10 +34,8 @@
     },
     "rooms": {
       "$room": {
-        ".read": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists()",
+        ".read": "auth != null && auth.uid == '__OWNER_UID__' || (auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists())",
         "meta": {
-          ".read": "auth != null",
-          ".write": "auth != null && auth.uid == '__OWNER_UID__' && !data.exists() && newData.child('owner').val() == auth.uid && $room.matches(/^[A-Z0-9]{16}$/)",
           ".validate": "newData.hasChildren(['name','owner'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length <= 48"
@@ -42,11 +45,14 @@
           },
           "$other": {
             ".validate": false
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val().length == 16"
           }
         },
         "members": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($room).child('meta').exists()",
+            ".write": "auth != null && auth.uid == $uid && (!newData.exists() || ( !root.child('blocked').child($room).child(auth.uid).exists() && (data.exists() || (root.child('rooms').child($room).child('meta/code').isString() && newData.child('invite').val() == root.child('rooms').child($room).child('meta/code').val()))))",
             ".validate": "newData.hasChildren(['nick','score'])",
             "nick": {
               ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
@@ -59,6 +65,10 @@
             },
             "week": {
               ".validate": "newData.isString() && newData.val().length == 10"
+            },
+            ".read": "auth != null && auth.uid == $uid",
+            "invite": {
+              ".validate": "newData.isString() && newData.val().length == 16"
             }
           }
         },
@@ -83,6 +93,53 @@
               "$other": {
                 ".validate": false
               }
+            }
+          }
+        },
+        ".write": "auth != null && auth.uid == '__OWNER_UID__'"
+      }
+    },
+    "invites": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid == '__OWNER_UID__'"
+      }
+    },
+    "blocked": {
+      "$room": {
+        ".write": "auth != null && auth.uid == '__OWNER_UID__'",
+        ".read": "auth != null && auth.uid == '__OWNER_UID__'",
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid"
+        }
+      }
+    },
+    "reports": {
+      "$room": {
+        ".read": "auth != null && auth.uid == '__OWNER_UID__'",
+        ".write": "auth != null && auth.uid == '__OWNER_UID__'",
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid && !newData.exists()",
+          "$task": {
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($room).child('members').child(auth.uid).exists() && !data.exists() && root.child('rooms').child($room).child('homework/id').val() == $task && root.child('users').child(auth.uid).child('sharing').child($room).val() == true",
+            ".validate": "newData.hasChildren(['at','correct','total']) && newData.child('at').val() == now && newData.child('total').val() == root.child('rooms').child($room).child('homework/count').val() && newData.child('correct').isNumber() && newData.child('correct').val() >= 0 && newData.child('correct').val() <= newData.child('total').val()",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "correct": {
+              ".validate": "newData.isNumber()"
+            },
+            "total": {
+              ".validate": "newData.isNumber()"
+            },
+            "misses": {
+              "$word": {
+                ".validate": "newData.val() == 1"
+              }
+            },
+            "$other": {
+              ".validate": false
             }
           }
         }

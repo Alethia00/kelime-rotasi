@@ -1,0 +1,110 @@
+.homework-card {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--border, #e4e8f0);
+  border-radius: 22px;
+  background: var(--surface, #fff);
+}
+.homework-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.homework-head h2,
+.homework-result h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.9rem);
+}
+.homework-eyebrow {
+  margin: 0 0 5px;
+  color: var(--muted, #687386);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.homework-cancel {
+  padding: 8px 12px;
+}
+.homework-progress {
+  margin: 22px 0 8px;
+  color: var(--muted, #687386);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.homework-prompt {
+  margin: 6px 0 22px;
+  text-align: center;
+  font-size: clamp(1.55rem, 4vw, 2.3rem);
+  font-weight: 750;
+}
+.homework-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.homework-choice {
+  min-height: 58px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #dce1eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.homework-choice:hover:not(:disabled) {
+  border-color: var(--primary, #6558d3);
+}
+.homework-choice:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.homework-choice.is-correct {
+  border-color: #26955b;
+  background: #e9f8ef;
+  color: #17653b;
+  opacity: 1;
+}
+.homework-choice.is-wrong {
+  border-color: #d65353;
+  background: #fff0f0;
+  color: #982d2d;
+  opacity: 1;
+}
+.homework-feedback {
+  min-height: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.homework-next,
+.homework-result button,
+.homework-card > button[data-homework-cancel] {
+  display: block;
+  margin: 12px auto 0;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--primary, #6558d3);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.homework-next[hidden] {
+  display: none;
+}
+.homework-result {
+  text-align: center;
+}
+.homework-result h2 {
+  margin: 10px 0;
+}
+@media (max-width: 540px) {
+  .homework-choices {
+    grid-template-columns: 1fr;
+  }
+}
