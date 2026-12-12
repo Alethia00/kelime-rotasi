@@ -1,0 +1,92 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid"
+      }
+    },
+    "league": {
+      "$week": {
+        ".read": "auth != null && query.orderByChild == 'score' && query.limitToLast <= 20 && query.limitToLast != null",
+        ".indexOn": [
+          "score"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.hasChildren(['nick','score'])",
+          "nick": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
+          },
+          "score": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 17668"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists()",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.child('owner').val() == auth.uid && $room.matches(/^[A-Z0-9]{16}$/)",
+          ".validate": "newData.hasChildren(['name','owner'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 48"
+          },
+          "owner": {
+            ".validate": "newData.isString()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($room).child('meta').exists()",
+            ".validate": "newData.hasChildren(['nick','score'])",
+            "nick": {
+              ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
+            },
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 17668"
+            },
+            "$other": {
+              ".validate": false
+            },
+            "week": {
+              ".validate": "newData.isString() && newData.val().length == 10"
+            }
+          }
+        },
+        "challenge": {
+          ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists() && root.child('rooms').child($room).child('meta/owner').val() == auth.uid",
+          ".validate": "newData.isString() && newData.val().length == 16"
+        },
+        "results": {
+          "$round": {
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists() && !data.exists() && root.child('rooms').child($room).child('challenge').val() == $round",
+              ".validate": "newData.hasChildren(['nick','score','seconds'])",
+              "nick": {
+                ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
+              },
+              "score": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+              },
+              "seconds": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

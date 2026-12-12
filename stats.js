@@ -8,12 +8,12 @@
 
   function read(key, fallback = {}) {
     try {
-      const value = JSON.parse(localStorage.getItem(key));
+      const value = JSON.parse(localStorage.getItem(scopedKey(key)));
       return value && typeof value === 'object' && !Array.isArray(value) ? value : fallback;
     } catch { return fallback; }
   }
   function save(value) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* session remains usable */ }
+    try { localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(value)); } catch { /* session remains usable */ }
   }
   function statsData() {
     const saved = read(STORAGE_KEY, {});

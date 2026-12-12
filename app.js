@@ -9,9 +9,13 @@ const progressKey = 'the-cool.progress.v1';
 const bestKey = 'the-cool.match.v1';
 const allUnits = unitNames.map((_, i) => i + 1);
 
+let accountId = '';
+function scopedKey(key) {
+  return accountId && key !== settingsKey ? 'kr.' + accountId + '.' + key : key;
+}
 function read(key, fallback = {}) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const value = JSON.parse(localStorage.getItem(scopedKey(key)));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : fallback;
   } catch {
     return fallback;
@@ -20,7 +24,7 @@ function read(key, fallback = {}) {
 
 function save(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(scopedKey(key), JSON.stringify(value));
   } catch {
     // Keep the current session usable when browser storage is unavailable.
   }
@@ -121,6 +125,7 @@ function updatePoints(item, amount = 0) {
   if (amount > previous) {
     scores[item.id] = amount;
     save(pointsKey, { day: today, scores });
+    window.queueStudySync?.();
   }
   const total = Object.values(scores).reduce((sum, value) => sum + value, 0);
   $('points').textContent = '★ ' + total + ' puan';
@@ -249,7 +254,8 @@ function renderStats() {
 
 function mark(item, known) {
   window.trackStudy?.(item, known);
-  progress[item.id] = reviewRecord(progress[item.id], known);
+  progress[item.id] = {...reviewRecord(progress[item.id], known), updated: Date.now()};
+  window.queueStudySync?.(item.id);
   save(progressKey, progress);
   renderStats();
   announce(`${item.word} · ${known ? 'Biliyorum' : 'Tekrar et'}`);
@@ -851,6 +857,7 @@ $('undo').onclick = () => {
   const item = flash.deck[undo.index];
   if (undo.previous) progress[item.id] = undo.previous;
   else delete progress[item.id];
+  window.queueStudySync?.(item.id);
   if (undo.rating === undefined) flash.ratings.delete(item.id);
   else flash.ratings.set(item.id, undo.rating);
   flash.index = undo.index;

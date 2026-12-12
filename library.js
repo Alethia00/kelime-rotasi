@@ -15,10 +15,10 @@
   let activeList = '';
 
   const read = (key, fallback) => {
-    try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; }
+    try { const value = JSON.parse(localStorage.getItem(scopedKey(key))); return value ?? fallback; }
     catch { return fallback; }
   };
-  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  const write = (key, value) => { try { localStorage.setItem(scopedKey(key), JSON.stringify(value)); } catch {} };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const favorites = () => new Set(read(favKey, []));
   const lists = () => read(listsKey, {});

@@ -2,6 +2,7 @@
 (() => {
  const root = $('portal'), study = $('study'), tabs = $('tabs');
  const icons = {
+ social:'M15 20v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a4 4 0 0 1 0 7 M17 14q5 1 5 6',
  home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
  route:'M7 18h9a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h7 M20 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M7 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  library:'M3 4h4v16H3z M10 4v16 M14 5l4-1 4 15-4 1z',
@@ -15,7 +16,7 @@
  arrow:'M4 12h16m-6-6 6 6-6 6'
  };
  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[key]}"/></svg>`;
- const nav = {home:'Ana sayfa',route:'Rotam',library:'Kütüphane',stats:'İlerlemem'};
+ const nav = {home:'Ana sayfa',route:'Rotam',library:'Kütüphane',stats:'İlerlemem',social:'Sınıfım'};
  const modes = {flash:['Kartlar','Çevir ve hatırla'],writing:['Yazma','Boşluğu doldur'],listen:['Dinleme','Duyduğunu bul'],match:['Eşleştir','Çiftleri yakala'],quiz:['Mini quiz','Kendini dene'],exam:['Sınav','Süreni seç']};
  tabs.innerHTML = Object.entries(nav).map(([key,label])=>`<button data-page="${key}">${icon(key)}${label}</button>`).join('');
  document.querySelectorAll('.modes button').forEach(btn=>btn.innerHTML=icon(btn.dataset.mode)+modes[btn.dataset.mode][0]);
@@ -65,7 +66,13 @@
  function page(key){
   stopVoice(); window.stopPractice(); clearInterval(matchTimer); clearTimeout(matchFeedback);
   root.hidden=key==='study'; study.hidden=!root.hidden;
+  window.closeCommunity?.();
   root.replaceChildren();
+  if(key==='social'){
+   const view=document.createElement('div');
+   root.append(view);
+   window.openCommunity?.(view);
+  }
   tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.page===key?'page':'false'));
   if(key==='home')home();
   if(key==='route')route();
@@ -97,5 +104,6 @@
   if(b.dataset.unitStart)start('flash',Number(b.dataset.unitStart));
  }
  tabs.onclick=navigate;root.addEventListener('click',navigate);
+ window.refreshHome=()=>{if(root.querySelector('.journey'))home()};
  page('home');
 })();
