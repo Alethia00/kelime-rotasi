@@ -108,7 +108,7 @@
   }
   function answerResult(correct) {
     const s=session; if(!s || s.locked) return; s.locked=true; clearInterval(timer);timer=null;
-    const item=s.deck[s.index]; s.results.push({item,correct}); window.mark?.(item,correct);
+    const item=s.deck[s.index]; s.results.push({item,correct}); window.recordMetric?.(s.mode === 'exam' ? 'exam' : 'listen', correct); window.mark?.(item,correct);
     root().querySelectorAll('button,input').forEach(control => { control.disabled = true; });
     const feedback=root().querySelector('#practice-feedback');
     if(feedback){feedback.className=`writing-feedback ${correct?'success':'error'}`;feedback.innerHTML=`<strong>${correct?'Doğru!':'Yanlış.'}</strong> ${correct?'':`Doğru cevap: ${esc(item.tr)} · ${esc(item.word)}`}<div class="exercise-actions"><button class="primary" data-act="advance">${s.index+1===s.deck.length?'Sonucu gör':'Devam et'}</button></div>`;}

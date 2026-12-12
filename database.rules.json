@@ -79,7 +79,7 @@
         "results": {
           "$round": {
             "$uid": {
-              ".write": "auth != null && auth.uid == $uid && auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists() && !data.exists() && root.child('rooms').child($room).child('challenge').val() == $round",
+              ".write": "auth != null && auth.uid == $uid && auth != null && root.child('rooms').child($room).child('members').child(auth.uid).exists() && !data.exists() && root.child('rooms').child($room).child('challenge').val() == $round || (auth != null && auth.uid == $uid && !newData.exists())",
               ".validate": "newData.hasChildren(['nick','score','seconds'])",
               "nick": {
                 ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
@@ -141,6 +141,59 @@
             "$other": {
               ".validate": false
             }
+          }
+        }
+      }
+    },
+    "metrics": {
+      ".read": "auth != null && auth.uid == '__OWNER_UID__'",
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid",
+        "registered": {
+          ".validate": "newData.val() == true"
+        },
+        "days": {
+          "$day": {
+            ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/)",
+            "questions": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "correct": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "words": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "duels": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "modes": {
+              "$mode": {
+                ".validate": "$mode.matches(/^(flash|writing|quiz|match|exam|listen|homework|duel)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "presence": {
+      ".read": "auth != null && auth.uid == '__OWNER_UID__'",
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid",
+        "$connection": {
+          "nick": {
+            ".validate": "newData.isString() && newData.val().length <= 24 && (newData.val() == '' || root.child('users').child(auth.uid).child('onlineName').val() == true)"
+          },
+          "$other": {
+            ".validate": false
           }
         }
       }

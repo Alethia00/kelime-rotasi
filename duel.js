@@ -94,6 +94,7 @@
       if (cancelled) {
         onCancel?.();
       } else {
+        window.recordMetric?.('duel', null, 0, 1);
         container.innerHTML = `<section class="panel duel duel-result" aria-live="polite">
           <div class="duel-kicker">Sınıf düellosu tamamlandı</div>
           <h2>${state.score} / ${QUESTION_COUNT} doğru</h2>
@@ -144,6 +145,7 @@
       state.locked = true;
       const current = deck[state.index];
       const correct = button.dataset.duelChoice === norm(current.answer.word);
+      window.recordMetric?.('duel', correct);
       if (correct) state.score += 1;
       container.querySelectorAll('.duel-choice').forEach((choice) => {
         choice.disabled = true;

@@ -109,6 +109,7 @@
         const q = questions[index];
         const chosen = q.choices[Number(button.dataset.homeworkChoice)];
         const isCorrect = chosen?.id === q.item.id;
+        window.recordMetric?.('homework', isCorrect);
         if (isCorrect) correct++;
         else misses[q.item.id] = (misses[q.item.id] || 0) + 1;
         host.querySelectorAll('[data-homework-choice]').forEach((choiceButton) => {

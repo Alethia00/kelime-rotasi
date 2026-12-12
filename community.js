@@ -181,6 +181,7 @@
       patch['blocked/' + id + '/' + p.uid] = true;
       patch['users/' + p.uid + '/rooms/' + id] = null;
       patch['reports/' + id + '/' + p.uid] = null;
+      Object.assign(patch,await clearResults(id,p.uid));
     }
     if (type === 'deleteRoom') {
       const current = (await F.get(ref('rooms/' + id))).val();
@@ -319,9 +320,9 @@
   function sync() {
     const uid = accountId,
       token = version;
-    if (!uid) return Promise.resolve();
+    if (!uid || deleting) return Promise.resolve();
     const work = async () => {
-      if (token !== version) return;
+      if (token !== version || deleting) return;
       m.sync = 'syncing';
       const day = scoreDay(),
         week = monday(day),
@@ -337,7 +338,10 @@
             if ((record.updated || 0) >= (cards[id]?.updated || 0)) cards[id] = record;
           }
           days[day] = mergeScores(days[day], local.day === day ? local.scores : {});
-          return { ...user, cards, week, days };
+          const leagueWeeks={...user.leagueWeeks};
+          if(user.league && user.week)leagueWeeks[user.week]=true;
+          if(user.league)leagueWeeks[week]=true;
+          return { ...user, cards, week, days, leagueWeeks };
         },
         { applyLocally: false },
       );
@@ -360,6 +364,7 @@
       renderStats();
       window.refreshHome?.();
       m.nick = user.nick;
+      refreshTracking(user);
       m.league = !!user.league;
       m.sharing = user.sharing || {};
       m.completed = user.completed || {};
@@ -390,7 +395,114 @@
     clearTimeout(timer);
     timer = setTimeout(() => sync().catch(error), 1300);
   };
+  let stopMetrics, stopFounder, metricIdentity='', privacyView, founderView, deleting=false;
+  function refreshTracking(user) {
+    if(deleting || !accountId || !window.connectMetrics)return;
+    const key=JSON.stringify([accountId,user.nick,!!user.onlineName]);
+    if(key===metricIdentity)return;
+    stopMetrics?.();
+    metricIdentity=key;
+    stopMetrics=window.connectMetrics(F,db,accountId,user.nick,!!user.onlineName);
+  }
+  function clearTracking(){
+    stopMetrics?.();stopMetrics=null;metricIdentity='';
+    stopFounder?.();stopFounder=null;
+  }
+  const fetchValue=async path=>(await F.get(ref(path))).val();
+  async function clearResults(id,uid){
+    const results=await fetchValue('rooms/'+id+'/results');
+    return Object.fromEntries(Object.entries(results||{}).filter(([,rows])=>rows[uid]).map(([round])=>['rooms/'+id+'/results/'+round+'/'+uid,null]));
+  }
+  async function privateRecords(uid) {
+    const base='users/'+uid;
+    const [profile,metrics]=await Promise.all([fetchValue(base),fetchValue('metrics/'+uid)]);
+    const rooms=[],reports={},duels={};
+    await Promise.all(Object.keys(profile?.rooms||{}).map(async id=>{
+      const [room,shared]=await Promise.all([fetchValue('rooms/'+id),fetchValue('reports/'+id+'/'+uid)]);
+      if(!room?.meta)return;
+      rooms.push({id,name:room.meta.name,sharing:!!profile.sharing?.[id],owner:room.meta.owner===uid});
+      if(shared)reports[id]=shared;
+      for(const [round,results] of Object.entries(room.results||{})){
+        if(results[uid]) (duels[id]??={})[round]=results[uid];
+      }
+    }));
+    return {profile:{...profile,uid},rooms,extra:{metrics,reports,duels}};
+  }
+  async function privacyPage(notice=''){
+    const container=privacyView,uid=accountId,token=version;
+    if(!container?.isConnected)return;
+    const model={loggedIn:!!uid,owner:m.canCreate,profile:{},rooms:[],extra:{},email:auth.currentUser?.email||'',notice};
+    function paint(){if(container===privacyView&&token===version)window.showPrivacy(container,model,action)}
+    async function action(type,p={}){
+      if(model.busy||token!==version||!uid)return;
+      model.busy=true;model.error='';model.notice='';paint();
+      try{
+        if(type==='delete'){
+          if(model.rooms.some(r=>r.owner))warn('Önce yönettiğin sınıfları sil.');
+          const current=auth.currentUser;
+          await F.reauthenticateWithPopup(current,new F.GoogleAuthProvider());
+          if(current.uid!==accountId||token!==version)return;
+          deleting=true;clearTimeout(timer);clearTracking();unsubscribe();stopCards?.();
+          await syncing.catch(()=>{});
+          const records=await privateRecords(uid);
+          if(records.rooms.some(r=>r.owner))warn('Önce yönettiğin sınıfları sil.');
+          const patch={['users/'+uid]:null,['metrics/'+uid]:null,['presence/'+uid]:null};
+          const weeks=new Set([monday(),records.profile.week,...Object.keys(records.profile.leagueWeeks||{})]);
+          for(const week of weeks)if(week)patch['league/'+week+'/'+uid]=null;
+          for(const {id} of records.rooms){
+            patch['rooms/'+id+'/members/'+uid]=null;
+            patch['reports/'+id+'/'+uid]=null;
+            for(const round of Object.keys(records.extra.duels[id]||{}))patch['rooms/'+id+'/results/'+round+'/'+uid]=null;
+          }
+          if(token!==version)return;
+          await F.update(ref(),patch);
+          for(const key of Object.keys(localStorage))if(key.startsWith('kr.'+uid+'.'))localStorage.removeItem(key);
+          try{await F.deleteUser(current)}
+          catch{warn('Çalışma kayıtları silindi. Google giriş kaydını kaldırmak için silme işlemini yeniden dene.')}
+          deleting=false;
+          await privacyPage('Kelime Rotası hesabın silindi.');
+          return;
+        }
+        if(type==='preferences'){
+          const base='users/'+uid+'/',patch={[base+'league']:!!p.league,[base+'onlineName']:!!p.onlineName};
+          if(!p.onlineName && model.onlineName)patch['presence/'+uid]=null;
+          if(!p.league)patch['league/'+monday()+'/'+uid]=null;
+          for(const {id,owner} of model.rooms){
+            if(owner||!Object.hasOwn(p.sharing||{},id))continue;
+            patch[base+'sharing/'+id]=p.sharing[id]?true:null;
+            if(!p.sharing[id])patch['reports/'+id+'/'+uid]=null;
+          }
+          await F.update(ref(),patch);await sync();
+        }
+        await privacyPage(type==='preferences'?'Tercihlerin kaydedildi.':'');
+      }catch(e){
+        deleting=false;model.busy=false;
+        model.error=e.userMessage||'İşlem tamamlanamadı. Bağlantını ve Google onayını kontrol et.';
+        paint();
+      }
+    }
+    if(uid){
+      model.busy=true;paint();
+      try{
+        Object.assign(model,await privateRecords(uid));
+        model.onlineName=!!model.profile.onlineName;model.league=!!model.profile.league;
+      }catch{model.loadFailed=true;model.error='Veriler yüklenemedi. Tekrar dene.'}
+      model.busy=false;
+    }
+    paint();
+  }
+  window.openPrivacy=container=>{privacyView=container;privacyPage()};
+  window.openFounder=container=>{
+    if(!m.canCreate||!accountId)return;
+    founderView=container;
+    stopFounder=window.watchFounder(F,db,container);
+  };
+
   function switchUser(uid) {
+    deleting=false;
+    clearTracking();
+    if(founderView?.isConnected)window.goToPage('home');
+
     version++;
     stopCards?.();
     stopCards = null;
@@ -415,6 +527,7 @@
     const guest = prefs?.importGuest ? { ...progress } : {};
     switchUser(user?.uid || '');
     if (!user) {
+      privacyPage();
       render();
       return;
     }
@@ -471,8 +584,10 @@
     m.busy = false;
     render();
     observe();
+    privacyPage();
   }
   async function act(type, p = {}) {
+    if(deleting)return;
     if (m.busy && type !== 'logout') return;
     m.error = '';
     m.notice = '';
@@ -498,6 +613,7 @@
       }
       if (type === 'logout') {
         if (navigator.onLine && m.sync === 'synced') await sync().catch(() => {});
+        clearTracking();
         await F.signOut(auth);
         return;
       }
@@ -573,6 +689,7 @@
       if (type === 'leave') {
         unsubscribe();
         await F.update(ref(), {
+          ...await clearResults(p.id,uid),
           [base + 'rooms/' + p.id]: null,
           [base + 'sharing/' + p.id]: null,
           ['reports/' + p.id + '/' + uid]: null,
@@ -626,6 +743,7 @@
   };
   window.closeCommunity = () => {
     unsubscribe();
+    stopFounder?.();stopFounder=null;founderView=null;privacyView=null;
     view = null;
     duel = false;
   };

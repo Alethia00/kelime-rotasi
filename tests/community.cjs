@@ -219,6 +219,20 @@ const action = async (type, payload) => {
     'first login and initial sync',
   );
   assert.equal(context.window.lastModel.canCreate, true, 'owner receives class creation capability');
+  let privacy, savePrivacy, panels = 0;
+  context.window.showPrivacy = (_, model, action) => { privacy = model; savePrivacy = action; };
+  context.window.watchFounder = () => { panels++; return () => {}; };
+  context.window.openFounder(container);
+  assert.equal(panels,1);
+  context.window.closeCommunity();
+  context.window.openCommunity(container);
+  context.window.openPrivacy({isConnected:true});
+  await until(() => privacy && !privacy.busy, 'owner privacy');
+  assert.equal(privacy.profile.uid,'student-1');
+  await savePrivacy('preferences',{onlineName:true,league:true});
+  assert.equal(database.users['student-1'].onlineName,true);
+  await savePrivacy('preferences',{onlineName:false,league:true});
+  assert.equal(database.users['student-1'].onlineName,false);
   assert.equal(database.users['student-1'].nick, 'MaviMarti');
   assert.equal(database.users['student-1'].league, true, 'profile league opt-in stored');
   assert.equal(database.users['student-1'].cards['guest-card'].status, 'known', 'guest progress uploaded');
@@ -316,6 +330,8 @@ const action = async (type, payload) => {
   assert.equal(database.users['student-2'].nick, 'Deniz', 'invalid profile leaves saved nickname unchanged');
   await action('profile', { nick: 'Deniz Yıldız', league: false });
   assert.equal(database.users['student-2'].nick, 'Deniz Yıldız', 'valid profile update succeeds');
+  context.window.openFounder(container);
+  assert.equal(panels,1,'student cannot open founder panel');
   await action('join', { code: inviteCode });
   assert.equal(database.users['student-2'].rooms[roomId], true, 'joining student stores room membership');
   assert.ok(database.rooms[roomId].members['student-2'], 'joining student syncs into room roster');

@@ -52,7 +52,9 @@
         <form class="social-form social-profile" data-social-form="profile">
           <label>Takma ad<input name="nick" maxlength="24" value="${esc(m.nick)}" autocomplete="nickname" required></label>
           <label class="social-check"><input type="checkbox" name="league" ${m.league ? 'checked' : ''}><span><strong>Haftalık ilk 20’ye katıl</strong><small>Katılım isteğe bağlı. Sıralamada yalnızca takma adın ve puanın görünür.</small></span></label>
-          <div class="social-actions"><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>${m.busy ? 'İşleniyor…' : 'Profili kaydet'}</button><button class="social-button social-button-quiet" type="button" data-social-action="refresh" ${m.busy ? 'disabled' : ''}>İlerlemeyi eşitle</button><button class="social-link" type="button" data-social-action="logout">Çıkış yap</button></div>
+          <div class="social-actions">
+          ${m.canCreate ? '<button class="social-button" type="button" data-page="founder">Kurucu paneli</button>' : ''}
+          <button class="social-button social-button-quiet" type="button" data-page="privacy">Verilerim ve gizlilik</button><button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>${m.busy ? 'İşleniyor…' : 'Profili kaydet'}</button><button class="social-button social-button-quiet" type="button" data-social-action="refresh" ${m.busy ? 'disabled' : ''}>İlerlemeyi eşitle</button><button class="social-link" type="button" data-social-action="logout">Çıkış yap</button></div>
           ${m.notice ? `<p class="social-success" role="status">✓ ${esc(m.notice)}</p>` : ''}
         </form>
       </section>`
@@ -64,6 +66,7 @@
           <label>Takma ad (isteğe bağlı)<input name="nick" maxlength="24" placeholder="Örn. MaviMartı" autocomplete="nickname"></label>
           <label class="social-check"><input type="checkbox" name="league"><span><strong>Haftalık ilk 20’ye katıl</strong><small>İsteğe bağlı. Sıralamada yalnızca takma adın ve puanın görünür.</small></span></label>
           <label class="social-check"><input name="importGuest" type="checkbox"><span>Bu tarayıcıdaki misafir kart ilerlemesini hesabıma ekle</span></label>
+          <p class="social-muted">Giriş yaptığında kullanım istatistiklerin ve çevrim içi durumun kaydedilir. <button class="social-link" type="button" data-page="privacy">Gizlilik ve veri kullanımı</button></p>
           <button class="social-button" type="submit" ${m.busy ? 'disabled' : ''}>Google ile giriş yap <span aria-hidden="true">→</span></button>
         </form>
       </section>`;
@@ -130,7 +133,7 @@
       </section>`
       : `<section class="social-card social-locked"><span aria-hidden="true">✦</span><div><h2>Sınıfına katıl</h2><p>Giriş yaptığında kodla sınıfa katılabilir, arkadaşlarınla 10 soruluk düellolar yapabilirsin.</p></div></section>`;
 
-    container.innerHTML = `<div class="social-page"><header class="social-hero"><div><span class="social-eyebrow">KELİME ROTASI · TOPLULUK</span><h1>Birlikte <span>öğren.</span></h1><p>İlerlemeni kaydet, sınıfına katıl ve arkadaşlarınla yarış.</p></div><div class="social-hero-art" aria-hidden="true"><span>✦</span><b>abc</b><i>↗</i></div></header>${m.error ? `<p class="social-error" role="alert">${esc(m.error)}</p>` : ''}<div class="social-grid">${account}<div class="social-side">${community}</div></div><p class="social-privacy">Sınıfta takma adın, puanın ve düello sonuçların görünür. Kodu yalnızca sınıfınla paylaş. Favoriler, listeler ve çalışma istatistikleri bu cihazda kalır.</p></div>`;
+    container.innerHTML = `<div class="social-page"><header class="social-hero"><div><span class="social-eyebrow">KELİME ROTASI · TOPLULUK</span><h1>Birlikte <span>öğren.</span></h1><p>İlerlemeni kaydet, sınıfına katıl ve arkadaşlarınla yarış.</p></div><div class="social-hero-art" aria-hidden="true"><span>✦</span><b>abc</b><i>↗</i></div></header>${m.error ? `<p class="social-error" role="alert">${esc(m.error)}</p>` : ''}<div class="social-grid">${account}<div class="social-side">${community}</div></div><p class="social-privacy">Sınıfta takma adın, puanın ve düello sonuçların görünür. Kodu yalnızca sınıfınla paylaş. Favoriler ve listeler bu cihazda kalır. Giriş yapınca kullanım sayıları hesabına kaydedilir.</p></div>`;
 
     for (const d of drafts) {
       const input = container.querySelector('[data-social-form="' + d.form + '"] [name="' + d.name + '"]');

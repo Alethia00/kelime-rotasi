@@ -68,6 +68,12 @@
   root.hidden=key==='study'; study.hidden=!root.hidden;
   window.closeCommunity?.();
   root.replaceChildren();
+  if(key==='privacy'||key==='founder'){
+   const section=document.createElement('div');
+   root.append(section);
+   if(key==='privacy')window.openPrivacy(section);
+   else window.openFounder(section);
+  }
   if(key==='social'){
    const view=document.createElement('div');
    root.append(view);
@@ -103,6 +109,8 @@
   if(b.dataset.start)start(b.dataset.start);
   if(b.dataset.unitStart)start('flash',Number(b.dataset.unitStart));
  }
+ window.goToPage=page;
+ $('privacy-link').onclick=()=>page('privacy');
  tabs.onclick=navigate;root.addEventListener('click',navigate);
  window.refreshHome=()=>{if(root.querySelector('.journey'))home()};
  page('home');

@@ -379,6 +379,7 @@ function rateFlash(known) {
   undo = { index: flash.index, flipped: flash.flipped, previous: progress[item.id], rating: flash.ratings.get(item.id) };
   $('undo').disabled = false;
   flash.ratings.set(item.id, known);
+  window.recordMetric?.('flash', known, 1);
   mark(item, known);
   const card = $('flash-card');
   if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -491,6 +492,7 @@ function finishWriting(reveal = false) {
   if (field.readOnly || (!reveal && !field.reportValidity())) return;
   const result = reveal ? 'revealed' : spelling(field.value, answer);
   const known = result === 'correct' || result === 'typo';
+  window.recordMetric?.('writing', known);
   mark(item, known);
   playEffect(known);
   if (result === 'correct' && !state.writing.hint) updatePoints(item, 2);
@@ -579,6 +581,7 @@ function selectMatch(button) {
   const { english, turkish } = game.selected;
   if (!english || !turkish) return;
   if (english.id === turkish.id) {
+    window.recordMetric?.('match', true);
     playEffect(true);
     window.trackStudy?.(english, true);
     game.matched.add(english.id);
@@ -600,6 +603,7 @@ function selectMatch(button) {
   }
   playEffect(false);
   game.errors += 1;
+  window.recordMetric?.('match', false);
   game.locked = true;
   mark(english, false);
   announce('Yanlış eşleşme');
@@ -675,6 +679,7 @@ function chooseQuiz(id) {
   const correct = question.item.id === id;
   quiz.selected = id;
   quiz.results.push({ item: question.item, correct });
+  window.recordMetric?.('quiz', correct);
   mark(question.item, correct);
   playEffect(correct);
   if (correct) updatePoints(question.item, 1);
